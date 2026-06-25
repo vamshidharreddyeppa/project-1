@@ -1,0 +1,34 @@
+Restarting ministry-web docker container after HTTP Failure
+
+1.Purpose
+The ministry-web docker had to be restored after it went down. This step was important to show that diagnosing is important and also at the same time checking the real web endpoint is healthy or not.
+
+2.Confirm
+First check whether the ministry-web container exists and check the status.
+docker ps -a --filter "name=ministry-web"
+docker inspect -f '{{.State.Status}}' ministry-web
+
+If the container does not exist, check here itself and debug.
+
+3. Capture
+Before restarting, we need to collect the current status, logs and HTTP response.
+docker ps --filter "name=ministry-web"
+docker logs --tail 30 ministry-web
+curl -sS -o /dev/null -w "HTTP %{http_code}\n" http://127.0.0.1:8080/ || true
+
+3.Change
+Restart the existing container using docker restart command
+docker restart ministry-web
+
+4.Verify
+
+Check that the container is running using the docker inspect command.
+docker inspect -f '{{.State.Running}}' ministry-web
+
+Then check whether the website is responding with HTTP 200. It took a few retries as i observed Nginx
+can take few seconds to restart properly.
+
+Success : It should return HTTP 200
+Failure : Collect more logs
+
+

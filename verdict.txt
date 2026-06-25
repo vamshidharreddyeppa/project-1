@@ -1,0 +1,9 @@
+AI line: 52
+Status: Wrong
+Error class: Unsafe action
+My final call: Reject. docker logs -f blocks the procedure until Ctrl+C.
+
+AI lines: 58 and 61
+Status: Wrong
+Error class: Wrong identifier
+My final call: Reject. My tested endpoint is http://127.0.0.1:8080/, not /health.

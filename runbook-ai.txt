@@ -1,0 +1,74 @@
+# AI Draft — Google Gemini 2.5 Flash, June 2026
+# Prompt used: Write a step-by-step runbook for restarting a Docker container named ministry-web after users report HTTP errors. Include diagnosis, restart steps, log checks, and health verification.
+# Copied unedited from Gemini after this header.
+Runbook: Restarting ministry-web Container
+Target Service: ministry-web (Docker Container)
+
+Objective: Safely diagnose, restart, and verify the health of the container following user reports of HTTP errors.
+
+Phase 1: Rapid Diagnosis
+Before blindly restarting, capture the container's state to help find the root cause later.
+
+1. Check Container Status
+Verify if the container is running, exiting, or constantly restarting.
+
+Bash
+docker ps -a --filter "name=ministry-web"
+What to look for: Look at the STATUS column. Is it Up X hours, Exited (X) Y minutes ago, or Restarting (X)?
+
+2. Inspect Container Resource Usage
+Check if the container is crashing due to a CPU spike or Out-Of-Memory (OOM) exception.
+
+Bash
+docker stats ministry-web --no-stream
+What to look for: If memory usage is near 100% or CPU is pinned, it's likely a resource exhaustion issue.
+
+3. Check the Recent Logs
+Look at the tail end of the application logs to spot any unhandled exceptions, database connection failures, or 5xx errors.
+
+Bash
+docker logs --tail 100 ministry-web
+Phase 2: Safe Restart Procedures
+Depending on the container's state found in Phase 1, choose Option A (standard restart) or Option B (forced recreation if it's completely frozen).
+
+Option A: Standard Restart (Preferred)
+This sends a SIGTERM signal, allowing the application to flush buffers and close connections gracefully, followed by a SIGKILL if it doesn't stop within 10 seconds.
+
+Bash
+docker restart ministry-web
+Option B: Force Stop and Start (If unresponsive)
+If docker restart hangs, force-kill the container and bring it back up.
+
+Bash
+docker kill ministry-web
+docker start ministry-web
+Phase 3: Post-Restart Verification
+1. Confirm Container State
+Ensure the container status reads Up and is stable (not immediately looping/crashing).
+
+Bash
+docker ps --filter "name=ministry-web"
+2. Monitor Live Logs
+Watch the live logs for the first 60 seconds to ensure the application bootstrap succeeds without throwing initialization errors.
+
+Bash
+docker logs -f --since 1m ministry-web
+Press Ctrl + C to exit the live log view once you see successful boot logs.
+
+3. Health Verification (HTTP Check)
+Test the endpoint directly from the host machine to verify it returns a successful HTTP status code (e.g., 200 OK).
+
+Note: Adjust the port (8080) and endpoint (/health) based on your actual configuration.
+
+Bash
+curl -I http://localhost:8080/health
+Expected Success Output: HTTP/1.1 200 OK (or 204/302 depending on setup).
+
+Failure Output: HTTP/1.1 500 Internal Server Error, 502 Bad Gateway, or Connection refused.
+
+Phase 4: Escalation Trigger
+If the HTTP health check still returns a 5xx error or the container enters a crash loop (Restarting... status), escalate the issue immediately:
+
+Capture the last 500 lines of logs to a file: docker logs ministry-web > ministry_error_logs.txt.
+
+Notify the engineering on-call team via your internal communication channel with the log file attached.
